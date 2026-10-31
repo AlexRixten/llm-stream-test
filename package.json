@@ -1,0 +1,70 @@
+{
+  "name": "llm-stream-test",
+  "version": "0.1.0",
+  "description": "Test the code that reads an LLM stream: record it once, replay it cut every way the network can",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AlexRixten/llm-stream-test.git"
+  },
+  "bin": {
+    "llm-stream-test": "dist/cli.js"
+  },
+  "main": "./dist/cjs/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./replay": {
+      "import": {
+        "types": "./dist/replay.d.ts",
+        "default": "./dist/replay.js"
+      },
+      "require": {
+        "types": "./dist/cjs/replay.d.ts",
+        "default": "./dist/cjs/replay.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.build.cjs.json && echo '{\"type\":\"commonjs\"}' > dist/cjs/package.json && chmod +x dist/cli.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "llm",
+    "streaming",
+    "sse",
+    "server-sent-events",
+    "test",
+    "testing",
+    "vitest",
+    "jest",
+    "eventsource",
+    "chunked"
+  ],
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "^5.9.0",
+    "vitest": "^5.0.5"
+  }
+}
