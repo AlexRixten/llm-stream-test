@@ -1,6 +1,6 @@
 {
   "name": "llm-stream-test",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Test the code that reads an LLM stream: record it once, replay it cut every way the network can",
   "type": "module",
   "license": "MIT",
