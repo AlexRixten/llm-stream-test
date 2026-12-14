@@ -43,12 +43,15 @@ export type Recording = {
   exchanges: Exchange[];
 };
 
-// ignoreBOM keeps a leading byte-order mark in the text, so bytes round-trip exactly.
-const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-const utf8 = new TextEncoder();
+// Made on first use, not on import: llm-stream-test/replay loads this module in
+// React Native, where Hermes may have no TextDecoder.
+let strictUtf8: TextDecoder | undefined;
+let utf8: TextEncoder | undefined;
 
 /** Stores a chunk as readable text when it is whole UTF-8, otherwise as base64. */
 export function encodeChunk(bytes: Uint8Array, t: number): RecordedChunk {
+  // ignoreBOM keeps a leading byte-order mark in the text, so bytes round-trip exactly.
+  strictUtf8 ??= new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   try {
     return { t, text: strictUtf8.decode(bytes) };
   } catch {
@@ -59,7 +62,7 @@ export function encodeChunk(bytes: Uint8Array, t: number): RecordedChunk {
 }
 
 export function chunkBytes(chunk: RecordedChunk): Uint8Array<ArrayBuffer> {
-  if ("text" in chunk) return utf8.encode(chunk.text);
+  if ("text" in chunk) return (utf8 ??= new TextEncoder()).encode(chunk.text);
   return Uint8Array.from(atob(chunk.base64), (char) => char.charCodeAt(0));
 }
 

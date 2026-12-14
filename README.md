@@ -191,6 +191,30 @@ recorded network error ends the stream the same way, so a demo can show how the
 UI survives a dropped connection. By default a request no recording matches
 fails loudly, so a test never reaches the network by accident.
 
+`replayFetch` is for the web: its answer has a streaming body, which `fetch`
+in React Native does not have.
+
+### React Native and Expo
+
+`replayText` plays a recording as text, chunk by chunk, with no web streams —
+no `ReadableStream`, `Response` or `TextDecoder` — so it runs in Hermes without
+polyfills. Feed the pieces to the code that would get them from the network:
+
+```ts
+import { replayText } from "llm-stream-test/replay";
+import type { Recording } from "llm-stream-test";
+import chat from "./fixtures/chat.json";
+
+for await (const text of replayText(chat as Recording, { timing: "recorded" })) {
+  onChunk(text); // what your XHR or WebSocket handler does with new text
+}
+```
+
+A character the network cut between chunks comes out whole. With
+`timing: "recorded"` the pieces keep the server's pace, and `speed: 4` plays
+four times faster. A recorded network error or timeout throws at the end, after
+the text that made it through.
+
 ## API
 
 ### `everyCut(source, consume, options?)`
@@ -223,6 +247,18 @@ of the package.
 |---|---|---|
 | `timing` | `"instant"` | `"recorded"` waits between chunks the way the server did, network errors included |
 | `passThrough` | `false` | Send unmatched requests to the real `fetch` instead of failing |
+
+### `replayText(source, options?)`
+
+An `AsyncIterable<string>`: the recorded text, chunk by chunk — see
+[React Native and Expo](#react-native-and-expo). `source` is a recording (its
+first exchange plays) or a bare `response`. Import it from
+`llm-stream-test/replay`.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `timing` | `"instant"` | `"recorded"` waits between chunks the way the server did |
+| `speed` | `1` | Divides the recorded pauses: `2` plays twice as fast |
 
 ### Options
 
@@ -276,8 +312,8 @@ real UI deal with a hostile network.
 - A reader that is wrong the same way on every cut — `\r\n` never recognized,
   for one — passes everyCut. That is the job of a plain unit test with an
   expected answer.
-- `replayFetch` works on the web only for now: in a browser app and in Node
-  tests. Expo and React Native are the next goal.
+- `replayFetch` works on the web: in a browser app and in Node tests. In Expo
+  and React Native, replay with `replayText`.
 - Reconnect checks (`Last-Event-ID`: continue after a drop, nothing lost or
   doubled) are planned.
 

@@ -1,4 +1,5 @@
 import { chunkBytes, type RecordedResponse, type Recording } from "./format.ts";
+import { base64Bytes, utf8Decoder } from "./utf8.ts";
 
 /** How chunks follow their recorded times. */
 export type ReplayTiming =
@@ -148,4 +149,58 @@ export function replayFetch(
     }
     return replayResponse(entry.response, timing, init?.signal);
   };
+}
+
+export type ReplayTextOptions = {
+  timing?: ReplayTiming;
+  /** Divides the recorded pauses: 2 plays twice as fast. Default 1. */
+  speed?: number;
+};
+
+/**
+ * The text of a recording, chunk by chunk, with no web streams: for React
+ * Native and Expo, where `fetch` has no streaming body. Runs in Hermes as is.
+ *
+ *     for await (const text of replayText(recording, { timing: "recorded" })) {
+ *       append(text);
+ *     }
+ *
+ * A recording plays its first exchange; pass `recording.exchanges[i].response`
+ * for another. A character cut between chunks comes out whole, in the later
+ * piece. A recorded network error or timeout throws at the end, after the text
+ * that made it through.
+ */
+export function replayText(
+  source: Source,
+  { timing = "instant", speed = 1 }: ReplayTextOptions = {},
+): AsyncIterable<string> {
+  if (!(speed > 0)) throw new RangeError(`replayText: speed must be above 0, got ${speed}`);
+  const recorded = "exchanges" in source ? source.exchanges[0]?.response : source;
+  if (!recorded) throw new TypeError("replayText: the recording has no exchanges");
+  return playText(recorded, timing, speed);
+}
+
+async function* playText(
+  recorded: RecordedResponse,
+  timing: ReplayTiming,
+  speed: number,
+): AsyncGenerator<string, void, undefined> {
+  const decoder = utf8Decoder();
+  const start = Date.now();
+  for (const chunk of recorded.chunks) {
+    if (timing === "recorded") {
+      const wait = chunk.t / speed - (Date.now() - start);
+      if (wait > 0) await sleep(wait);
+    }
+    // A text chunk is whole UTF-8, so bytes held from before it were broken:
+    // flushing them gives the U+FFFD TextDecoder would.
+    const text =
+      "text" in chunk
+        ? decoder.decode(new Uint8Array(0), { stream: false }) + chunk.text
+        : decoder.decode(base64Bytes(chunk.base64));
+    if (text) yield text;
+  }
+  const rest = decoder.decode(new Uint8Array(0), { stream: false });
+  if (rest) yield rest;
+  if (recorded.end.reason !== "complete") throw new TypeError(recorded.end.error);
 }
